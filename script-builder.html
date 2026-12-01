@@ -30,7 +30,9 @@
                    background: #5a3bd0; color: #fff; font-size: 17px; font-weight: 700; }
   button.primary:hover { background: #6b4ce0; }
   #out { display: none; margin-top: 26px; }
-  #out h2 { font-size: 17px; margin-bottom: 10px; }
+  #out h2 { font-size: 17px; margin-bottom: 6px; }
+  #timing { font-size: 14px; margin-bottom: 10px; color: #1a7a4a; }
+  #timing.over { color: #b45309; }
   #script { width: 100%; min-height: 320px; padding: 14px; background: #fff; color: #241c47;
             border: 1px solid #d8d3ee; border-radius: 12px; font-size: 15px; line-height: 1.6; }
   .btnrow { display: flex; gap: 10px; margin-top: 12px; flex-wrap: wrap; }
@@ -82,6 +84,7 @@
 
   <div id="out">
     <h2>Your script (edit anything you like)</h2>
+    <p id="timing"></p>
     <textarea id="script"></textarea>
     <div class="btnrow">
       <button id="polishBtn">✨ Make It Better</button>
@@ -145,10 +148,21 @@
     var text = build();
     document.getElementById('script').value = text;
     refreshLinks(text);
+    updateTiming();
     document.getElementById('out').style.display = 'block';
     document.getElementById('copied').style.display = 'none';
     document.getElementById('out').scrollIntoView({ behavior: 'smooth' });
   });
+
+  // ~2.5 words per second is a normal talking pace; 110 words is about 45 seconds
+  function updateTiming() {
+    var el = document.getElementById('timing');
+    var words = (document.getElementById('script').value.match(/[A-Za-z0-9]+/g) || []).length;
+    var secs = Math.round(words / 2.5);
+    el.textContent = words + ' words — about ' + secs + ' seconds' +
+      (words > 110 ? ' (over 45 seconds — trim it or hit Make It Better)' : ' ✓');
+    el.className = words > 110 ? 'over' : '';
+  }
 
   function refreshLinks(text) {
     var me = v('myName');
@@ -161,6 +175,7 @@
 
   document.getElementById('script').addEventListener('input', function () {
     refreshLinks(this.value);
+    updateTiming();
   });
 
   document.getElementById('copyBtn').addEventListener('click', function () {
@@ -208,6 +223,7 @@
       if (data.polished) {
         document.getElementById('script').value = data.polished;
         refreshLinks(data.polished);
+        updateTiming();
         note.textContent = 'Polished ✓ — edit anything you like, or polish again.';
       } else {
         note.textContent = 'Sorry, polishing failed — try again in a moment.';

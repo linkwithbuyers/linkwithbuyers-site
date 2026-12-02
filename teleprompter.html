@@ -36,8 +36,12 @@
   #cam { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
   #dim { position: absolute; inset: 0; background: rgba(0,0,0,0.55); }
   #scrollWrap { position: absolute; inset: 0; overflow: hidden; }
-  #prompt { position: absolute; left: 0; right: 0; top: 100%;
-            padding: 0 7vw; text-align: center; color: #fff;
+  /* text rests halfway up the screen so reading starts near the camera,
+     instead of waiting ~4s for it to scroll up from the bottom.
+     Side padding keeps lines clear of the two mid-screen pause buttons (72px wide,
+     14px from each edge) now that the text starts at their height. */
+  #prompt { position: absolute; left: 0; right: 0; top: 50%;
+            padding: 0 96px; text-align: center; color: #fff;
             text-shadow: 0 2px 6px rgba(0,0,0,0.9); white-space: pre-wrap; }
   /* mirrored */
   .mirrored #scrollWrap { transform: scaleX(-1); }
@@ -82,7 +86,7 @@
   <div class="controls">
     <div class="row">
       <label>Speed</label>
-      <input type="range" id="speed" min="10" max="200" value="80">
+      <input type="range" id="speed" min="10" max="200" value="70">
       <span class="val" id="speedVal">70</span>
     </div>
     <div class="row">
@@ -116,8 +120,9 @@
 </div>
 
 <script>
-// camera access requires a secure origin — bounce plain HTTP to HTTPS
-if (location.protocol === 'http:') {
+// camera access requires a secure origin — bounce plain HTTP to HTTPS.
+// localhost / 127.0.0.1 are already secure contexts, so leave them alone.
+if (location.protocol === 'http:' && !/^(localhost|127\.0\.0\.1)$/.test(location.hostname)) {
   location.replace('https://' + location.host + location.pathname + location.search);
 }
 (function () {
@@ -141,13 +146,18 @@ if (location.protocol === 'http:') {
   // --- persist script between sessions
   var DEFAULT_SCRIPT = 'Quick Guidelines...\n\nLimit your video to 45 seconds. Start with "Hey, Watermelon..." — not rushed, with a slight pause after you say it.\n\nEnsure you have plenty of light and don\'t use an artificial background.';
   try {
-    // settings version: bump to force old saved values back to new defaults
-    if (localStorage.getItem('tp_v') !== '3') {
-      localStorage.removeItem('tp_script'); localStorage.removeItem('tp_speed'); localStorage.removeItem('tp_size');
-      localStorage.setItem('tp_v', '3');
+    // settings version: bump to force old saved values back to new defaults.
+    // v4: default speed 80 -> 70. Only the saved speed is cleared here, so the
+    // user's script and text size are kept.
+    if (localStorage.getItem('tp_v') !== '4') {
+      if (localStorage.getItem('tp_v') !== '3') {
+        localStorage.removeItem('tp_script'); localStorage.removeItem('tp_size');
+      }
+      localStorage.removeItem('tp_speed');
+      localStorage.setItem('tp_v', '4');
     }
     scriptEl.value = localStorage.getItem('tp_script') || DEFAULT_SCRIPT;
-    speedEl.value  = localStorage.getItem('tp_speed') || 80;
+    speedEl.value  = localStorage.getItem('tp_speed') || 70;
     sizeEl.value   = localStorage.getItem('tp_size') || 30;
     facing         = localStorage.getItem('tp_facing') || 'user';
     updateLabels(); updateMirrorBtn(); updateCameraBtn();
@@ -217,7 +227,7 @@ if (location.protocol === 'http:') {
   async function start() {
     var text = scriptEl.value.trim();
     if (!text) { toast('Type or paste a script first'); return; }
-    if (location.protocol !== 'https:' && location.hostname !== 'localhost') {
+    if (location.protocol !== 'https:' && !/^(localhost|127\.0\.0\.1)$/.test(location.hostname)) {
       toast('Camera needs a secure (https) connection — reloading over https...');
       location.replace('https://' + location.host + location.pathname + location.search);
       return;

@@ -129,7 +129,9 @@
     }
 
     var p = [];
-    p.push("Hey, hope you're having a fantastic start to your day. Thank you so much for the connection.");
+    // "Watermelon" is a placeholder that gets swapped for the prospect's name later,
+    // so every script must start with exactly this.
+    p.push("Hey, Watermelon. Hope you're having a fantastic start to your day. Thank you so much for the connection.");
     p.push("I'll cut to the chase. The reason for the video is because I help businesses " + feat + ".");
     if (adv) p.push("This typically " + adv + (ben ? ", " + ben : "") + ".");
     if (same) p.push(same);
@@ -206,6 +208,24 @@
 
   // AI polish: sends the current script to the script-polish service
   var POLISH_URL = 'https://script-polish-11970559310.us-central1.run.app/';
+
+  // Belt-and-braces on top of the service: whatever comes back must start with
+  // exactly "Hey, Watermelon." (the placeholder swapped for the prospect's name).
+  function ensureWatermelon(text) {
+    var OPENING = 'Hey, Watermelon.';
+    var t = (text || '').replace(/^"+|"+$/g, '').trim();
+    if (t.indexOf(OPENING) === 0) return t;
+    var m = t.match(/hey,?\s+watermelon[,.!]?\s*/i);
+    if (m) {
+      var before = t.slice(0, m.index).trim().replace(/^[,\s]+/, '');
+      var after = t.slice(m.index + m[0].length).trim();
+      if (/^(hi|hey|hello|dear)\b[^.!?,]{0,40}[,!?]?\s*$/i.test(before)) before = '';
+      before = before.replace(/[,;:]+$/, '');
+      return OPENING + ' ' + [before, after].filter(Boolean).join(' ');
+    }
+    return OPENING + ' ' + t.replace(/^[,;:\s]+/, '');
+  }
+
   document.getElementById('polishBtn').addEventListener('click', function () {
     var btn = this, note = document.getElementById('polishNote');
     var text = document.getElementById('script').value.trim();
@@ -221,8 +241,9 @@
     .then(function (r) { return r.json(); })
     .then(function (data) {
       if (data.polished) {
-        document.getElementById('script').value = data.polished;
-        refreshLinks(data.polished);
+        var polished = ensureWatermelon(data.polished);
+        document.getElementById('script').value = polished;
+        refreshLinks(polished);
         updateTiming();
         note.textContent = 'Polished ✓ — edit anything you like, or polish again.';
       } else {

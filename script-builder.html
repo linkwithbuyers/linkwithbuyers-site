@@ -41,6 +41,14 @@
                               text-decoration: none; border: none; background: #ece8fb; color: #5a3bd0; }
   .btnrow a { background: #5a3bd0; border: none; color: #fff; }
   .ok { color: #1a7a4a; font-size: 14px; margin-top: 10px; display: none; }
+  .provider { border: none; margin: 16px 0 0; padding: 0; display: flex; align-items: center; gap: 18px; flex-wrap: wrap; }
+  .provider legend { float: left; font-size: 13px; color: #6b6584; padding: 4px 0; margin-right: 4px; }
+  .provider label { display: inline-flex; align-items: center; gap: 7px; font-size: 15px; color: #241c47;
+                    padding: 8px 14px; border: 1px solid #ddd6f3; border-radius: 999px; cursor: pointer;
+                    background: #fff; transition: border-color .15s, background .15s; }
+  .provider label:has(input:checked) { border-color: #5a3bd0; background: #f1edfd; font-weight: 600; }
+  .provider input { accent-color: #5a3bd0; width: 17px; height: 17px; margin: 0; }
+  .provider .free { font-size: 12px; color: #1a7a4a; background: #e8f6ee; padding: 1px 7px; border-radius: 999px; }
   .missing { color: #b45309; font-size: 13px; margin-top: 12px; display: none; line-height: 1.5; }
   .re { margin-top: 14px; text-align: center; }
   .re button { background: none; border: none; color: #9a93c2; font-size: 14px; text-decoration: underline; }
@@ -94,6 +102,11 @@
     </div>
     <p class="ok" id="copied"></p>
     <p class="ok" id="polishNote" style="color:#5a3bd0;"></p>
+    <fieldset class="provider" id="providerPick">
+      <legend>Polish with</legend>
+      <label><input type="radio" name="provider" value="google" checked> Google Gemini <span class="free">free</span></label>
+      <label><input type="radio" name="provider" value="kimi"> Kimi</label>
+    </fieldset>
     <p class="re"><button id="editBtn">← Back to questions</button></p>
   </div>
 </div>
@@ -226,6 +239,25 @@
     return OPENING + ' ' + t.replace(/^[,;:\s]+/, '');
   }
 
+  // Which AI polishes the script. Google is free and is the default; Kimi is the
+  // alternative. The choice is remembered on this device between visits.
+  function chosenProvider() {
+    var el = document.querySelector('#providerPick input[name="provider"]:checked');
+    return el ? el.value : 'google';
+  }
+  try {
+    var savedProvider = localStorage.getItem('sb_provider');
+    if (savedProvider === 'kimi' || savedProvider === 'google') {
+      var r = document.querySelector('#providerPick input[name="provider"][value="' + savedProvider + '"]');
+      if (r) r.checked = true;
+    }
+  } catch (e) {}
+  document.querySelectorAll('#providerPick input[name="provider"]').forEach(function (r) {
+    r.addEventListener('change', function () {
+      try { localStorage.setItem('sb_provider', chosenProvider()); } catch (e) {}
+    });
+  });
+
   document.getElementById('polishBtn').addEventListener('click', function () {
     var btn = this, note = document.getElementById('polishNote');
     var text = document.getElementById('script').value.trim();
@@ -236,7 +268,7 @@
     fetch(POLISH_URL, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ script: text })
+      body: JSON.stringify({ script: text, provider: chosenProvider() })
     })
     .then(function (r) { return r.json(); })
     .then(function (data) {
@@ -245,14 +277,26 @@
         document.getElementById('script').value = polished;
         refreshLinks(polished);
         updateTiming();
-        note.textContent = 'Polished ✓ — edit anything you like, or polish again.';
+        if (data.fallback) {
+          // the chosen AI was unavailable; say so instead of pretending it worked
+          var name = chosenProvider() === 'kimi' ? 'Kimi' : 'Google Gemini';
+          note.textContent = name + ' is busy right now, so only a light cleanup was applied. ' +
+            'Try again in a minute' + (chosenProvider() === 'google' ? ', or switch to Kimi.' : ', or switch to Google Gemini.');
+          note.style.color = '#b45309';
+        } else {
+          note.textContent = 'Polished with ' + (String(data.model || '').indexOf('kimi') === 0 ? 'Kimi' : 'Google Gemini') +
+            ' ✓ — edit anything you like, or polish again.';
+          note.style.color = '#5a3bd0';
+        }
       } else {
         note.textContent = 'Sorry, polishing failed — try again in a moment.';
+        note.style.color = '#b45309';
       }
       note.style.display = 'block';
     })
     .catch(function () {
       note.textContent = 'Sorry, polishing failed — try again in a moment.';
+      note.style.color = '#b45309';
       note.style.display = 'block';
     })
     .finally(function () {
